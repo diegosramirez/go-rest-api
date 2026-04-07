@@ -14,7 +14,7 @@ import (
 	"github.com/qiangxue/go-rest-api/internal/auth"
 	"github.com/qiangxue/go-rest-api/internal/config"
 	"github.com/qiangxue/go-rest-api/internal/errors"
-	"github.com/qiangxue/go-rest-api/internal/healthcheck"
+	"github.com/qiangxue/go-rest-api/internal/health"
 	"github.com/qiangxue/go-rest-api/pkg/accesslog"
 	"github.com/qiangxue/go-rest-api/pkg/dbcontext"
 	"github.com/qiangxue/go-rest-api/pkg/log"
@@ -56,10 +56,17 @@ func main() {
 
 	// build HTTP server
 	address := fmt.Sprintf(":%v", cfg.ServerPort)
+
+	// Create health service instance to pass to both handler and initialization
+	healthService := health.NewService(Version)
+
 	hs := &http.Server{
 		Addr:    address,
-		Handler: buildHandler(logger, dbcontext.New(db), cfg),
+		Handler: buildHandlerWithHealthService(logger, dbcontext.New(db), cfg, healthService),
 	}
+
+	// Mark health service as initialized after all dependencies are ready
+	healthService.SetInitialized()
 
 	// start the HTTP server with graceful shutdown
 	go routing.GracefulShutdown(hs, 10*time.Second, logger.Infof)
@@ -70,8 +77,8 @@ func main() {
 	}
 }
 
-// buildHandler sets up the HTTP routing and builds an HTTP handler.
-func buildHandler(logger log.Logger, db *dbcontext.DB, cfg *config.Config) http.Handler {
+// buildHandlerWithHealthService sets up the HTTP routing and builds an HTTP handler with health service.
+func buildHandlerWithHealthService(logger log.Logger, db *dbcontext.DB, cfg *config.Config, healthService *health.Service) http.Handler {
 	router := routing.New()
 
 	router.Use(
@@ -81,9 +88,10 @@ func buildHandler(logger log.Logger, db *dbcontext.DB, cfg *config.Config) http.
 		cors.Handler(cors.AllowAll),
 	)
 
-	healthcheck.RegisterHandlers(router, Version)
-
 	rg := router.Group("/v1")
+
+	// Register health endpoints using passed health service
+	health.RegisterHandlers(rg, healthService, logger)
 
 	authHandler := auth.Handler(cfg.JWTSigningKey)
 
