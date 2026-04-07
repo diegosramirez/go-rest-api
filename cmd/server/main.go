@@ -26,6 +26,9 @@ import (
 // Version indicates the current version of the application.
 var Version = "1.0.0"
 
+// StartupTime tracks when the application was started.
+var StartupTime = time.Now().UTC()
+
 var flagConfig = flag.String("config", "./config/local.yml", "path to the config file")
 
 func main() {
@@ -81,7 +84,7 @@ func buildHandler(logger log.Logger, db *dbcontext.DB, cfg *config.Config) http.
 		cors.Handler(cors.AllowAll),
 	)
 
-	healthcheck.RegisterHandlers(router, Version)
+	healthcheck.RegisterHandlers(router, Version, StartupTime)
 
 	rg := router.Group("/v1")
 
