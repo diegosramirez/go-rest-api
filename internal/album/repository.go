@@ -31,7 +31,10 @@ type repository struct {
 
 // NewRepository creates a new album repository
 func NewRepository(db *dbcontext.DB, logger log.Logger) Repository {
-	return repository{db, logger}
+	return repository{
+		db:     db,
+		logger: logger,
+	}
 }
 
 // Get reads the album with the specified ID from the database.

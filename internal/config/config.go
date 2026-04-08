@@ -23,6 +23,27 @@ type Config struct {
 	JWTSigningKey string `yaml:"jwt_signing_key" env:"JWT_SIGNING_KEY,secret"`
 	// JWT expiration in hours. Defaults to 72 hours (3 days)
 	JWTExpiration int `yaml:"jwt_expiration" env:"JWT_EXPIRATION"`
+	// Logging configuration
+	Logging LoggingConfig `yaml:"logging"`
+}
+
+// LoggingConfig represents logging configuration.
+type LoggingConfig struct {
+	// Enable structured request logging. Defaults to true
+	Enabled bool `yaml:"enabled" env:"LOGGING_ENABLED"`
+	// Service name for log entries. Defaults to "go-rest-api"
+	ServiceName string `yaml:"service_name" env:"LOGGING_SERVICE_NAME"`
+	// Sampling rate for health check endpoints (0.0-1.0). Defaults to 0.1
+	HealthCheckSampling float64 `yaml:"health_check_sampling" env:"LOGGING_HEALTH_CHECK_SAMPLING"`
+}
+
+// DefaultLoggingConfig returns default logging configuration
+func DefaultLoggingConfig() LoggingConfig {
+	return LoggingConfig{
+		Enabled:             true,
+		ServiceName:         "go-rest-api",
+		HealthCheckSampling: 0.1,
+	}
 }
 
 // Validate validates the application configuration.
@@ -30,6 +51,7 @@ func (c Config) Validate() error {
 	return validation.ValidateStruct(&c,
 		validation.Field(&c.DSN, validation.Required),
 		validation.Field(&c.JWTSigningKey, validation.Required),
+		validation.Field(&c.Logging.HealthCheckSampling, validation.Min(0.0), validation.Max(1.0)),
 	)
 }
 
@@ -39,6 +61,7 @@ func Load(file string, logger log.Logger) (*Config, error) {
 	c := Config{
 		ServerPort:    defaultServerPort,
 		JWTExpiration: defaultJWTExpirationHours,
+		Logging:       DefaultLoggingConfig(),
 	}
 
 	// load from YAML config file
